@@ -1,0 +1,6 @@
+output/
+data/
+.venv/
+__pycache__/
+spark-warehouse/
+.DS_Store
