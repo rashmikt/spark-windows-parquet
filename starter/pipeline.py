@@ -51,9 +51,67 @@ def build_sales(spark):
     - purchase_ts = order_purchase_timestamp, state = customer_state
     - category = the ENGLISH category name, or the text 'unknown' when there is none
     """
-    # TODO
-    raise NotImplementedError("Part 1: build_sales")
+    # # TODO
+    # raise NotImplementedError("Part 1: build_sales")
 
+    # 1. Read the five CSV files using the provided explicit schemas
+    orders = spark.read.csv(
+        csv_path("olist_orders_dataset.csv"),
+        header=True,
+        schema=ORDERS_DDL
+    )
+
+    items = spark.read.csv(
+        csv_path("olist_order_items_dataset.csv"),
+        header=True,
+        schema=ITEMS_DDL
+    )
+
+    customers = spark.read.csv(
+        csv_path("olist_customers_dataset.csv"),
+        header=True,
+        schema=CUSTOMERS_DDL
+    )
+
+    products = spark.read.csv(
+        csv_path("olist_products_dataset.csv"),
+        header=True,
+        schema=PRODUCTS_DDL
+    )
+
+    translation = spark.read.csv(
+        csv_path("product_category_name_translation.csv"),
+        header=True,
+        schema=TRANSLATION_DDL
+    )
+
+    # 2. Start with order items and join the related datasets
+    sales = (
+        items
+        .join(orders, on="order_id", how="inner")
+        .join(customers, on="customer_id", how="inner")
+        .join(products, on="product_id", how="left")
+        .join(translation, on="product_category_name", how="left")
+        
+        # 3. Select and rename exactly the required columns
+        .select(
+            F.col("order_id"),
+            F.col("order_item_id"),
+            F.col("customer_unique_id"),
+            F.col("order_purchase_timestamp").alias("purchase_ts"),
+            F.col("seller_id"),
+            F.col("product_id"),
+            F.coalesce(
+                F.col("product_category_name_english"),
+                F.lit("unknown")
+            ).alias("category"),
+            F.col("price"),
+            F.col("freight_value"),
+            F.col("customer_state").alias("state")
+        )
+    )
+
+    return sales
 
 # ============================================================================ PART 2
 def write_silver(sales, silver_path):
