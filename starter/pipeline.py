@@ -366,9 +366,19 @@ def write_gold(tables, gold_path):
     These tables are small and will be read whole: each folder must hold exactly ONE parquet file
     and no partition sub-folders. Re-running must replace the old output.
     """
-    # TODO
-    raise NotImplementedError("Part 6: write_gold")
+    # # TODO
+    # raise NotImplementedError("Part 6: write_gold")
+    """Write each Gold table as a single Parquet file."""
 
+    for table_name, df in tables.items():
+        output_path = f"{gold_path}/{table_name}"
+
+        (
+            df.coalesce(1)
+            .write
+            .mode("overwrite")
+            .parquet(uri(output_path))
+        )
 
 # ============================================================================ driver (given)
 def main():
