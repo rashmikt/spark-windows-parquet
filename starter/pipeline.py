@@ -188,9 +188,26 @@ def latest_order_per_customer(sales):
     Columns: customer_unique_id, order_id, purchase_ts.
     Ties on purchase_ts are broken by order_id, larger first (the answer must be repeatable).
     """
-    # TODO
-    raise NotImplementedError("Part 3a: latest_order_per_customer")
-
+    # # TODO
+    # raise NotImplementedError("Part 3a: latest_order_per_customer")
+    window = (
+        Window
+        .partitionBy("customer_unique_id")
+        .orderBy(
+            F.col("purchase_ts").desc(),
+            F.col("order_id").desc()
+        )
+    )
+    return (
+        sales
+        .withColumn("row_num", F.row_number().over(window))
+        .filter(F.col("row_num") == 1)
+        .select(
+            "customer_unique_id",
+            "order_id",
+            "purchase_ts"
+        )
+    )
 
 def top3_products_per_category(sales):
     """The 3 best-selling products (by revenue) inside each category.
@@ -198,9 +215,29 @@ def top3_products_per_category(sales):
     revenue = round(sum(price), 2). Ties on revenue are broken by product_id, A to Z.
     A category with fewer than 3 products simply returns fewer rows.
     """
-    # TODO
-    raise NotImplementedError("Part 3b: top3_products_per_category")
-
+    # # TODO
+    # raise NotImplementedError("Part 3b: top3_products_per_category")
+    product_revenue = (
+        sales
+        .groupBy("category", "product_id")
+        .agg(
+            F.round(F.sum("price"), 2).alias("revenue")
+        )
+    )
+    window = (
+        Window
+        .partitionBy("category")
+        .orderBy(
+            F.col("revenue").desc(),
+            F.col("product_id").asc()
+        )
+    )
+    return (
+        product_revenue
+        .withColumn("rank", F.row_number().over(window))
+        .filter(F.col("rank") <= 3)
+        .select("category", "product_id", "rank", "revenue")
+    )
 
 def seller_monthly(sales):
     """Per seller and per month (year_month text like '2018-03'):
@@ -210,9 +247,67 @@ def seller_monthly(sales):
         running_revenue     round(cumulative month_revenue up to and including this month, 2)
     Columns: seller_id, year_month, month_revenue, prev_month_revenue, mom_growth_pct, running_revenue
     """
-    # TODO
-    raise NotImplementedError("Part 3c: seller_monthly")
+    # # TODO
+    # raise NotImplementedError("Part 3c: seller_monthly")
+    monthly = (
+        sales
+        .withColumn(
+            "year_month",
+            F.date_format(F.col("purchase_ts"), "yyyy-MM")
+        )
+        .groupBy("seller_id", "year_month")
+        .agg(
+            F.round(F.sum("price"), 2).alias("month_revenue")
+        )
+    )
 
+    seller_window = (
+        Window
+        .partitionBy("seller_id")
+        .orderBy("year_month")
+    )
+
+    running_window = (
+        seller_window
+        .rowsBetween(Window.unboundedPreceding, Window.currentRow)
+    )
+
+    return (
+        monthly
+        .withColumn(
+            "prev_month_revenue",
+            F.lag("month_revenue", 1).over(seller_window)
+        )
+        .withColumn(
+            "mom_growth_pct",
+            F.when(
+                F.col("prev_month_revenue").isNotNull()
+                & (F.col("prev_month_revenue") != 0),
+                F.round(
+                    (
+                        (F.col("month_revenue") - F.col("prev_month_revenue"))
+                        / F.col("prev_month_revenue")
+                    ) * 100,
+                    1
+                )
+            )
+        )
+        .withColumn(
+            "running_revenue",
+            F.round(
+                F.sum("month_revenue").over(running_window),
+                2
+            )
+        )
+        .select(
+            "seller_id",
+            "year_month",
+            "month_revenue",
+            "prev_month_revenue",
+            "mom_growth_pct",
+            "running_revenue"
+        )
+    )
 
 # ============================================================================ PART 4
 def read_month(spark, silver_path, year_month):
