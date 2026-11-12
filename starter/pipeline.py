@@ -123,9 +123,27 @@ def write_silver(sales, silver_path):
     - re-running must replace the old output
     - use uri(silver_path) when you give the path to Spark
     """
-    # TODO
-    raise NotImplementedError("Part 2a: write_silver")
+    # # TODO
+    # raise NotImplementedError("Part 2a: write_silver")
+    """Write sales as Parquet, one folder per month, ONE tidy file per folder."""
 
+    # 1. Add year_month based on the purchase timestamp
+    sales_with_month = sales.withColumn(
+        "year_month",
+        F.date_format(F.col("purchase_ts"), "yyyy-MM")
+    )
+
+    # 2. Repartition the data by month in memory
+    sales_partitioned = sales_with_month.repartition("year_month")
+
+    # 3. Write partitioned Parquet to disk
+    (
+        sales_partitioned
+        .write
+        .mode("overwrite")
+        .partitionBy("year_month")
+        .parquet(uri(silver_path))
+    )
 
 def compare_csv_parquet(sales, workdir):
     """Write `sales` once as CSV (with header) and once as plain Parquet (no partitioning)
@@ -133,9 +151,36 @@ def compare_csv_parquet(sales, workdir):
         {"csv_mb": float, "parquet_mb": float, "csv_files": int, "parquet_files": int}
     Measure on DISK with folder_size_mb() and count_files(folder, suffix).
     """
-    # TODO
-    raise NotImplementedError("Part 2b: compare_csv_parquet")
+    # # TODO
+    # raise NotImplementedError("Part 2b: compare_csv_parquet")
+    """Write sales as CSV and plain Parquet, then compare disk sizes and file counts."""
 
+    # 1. Define the output folders
+    csv_folder = uri(f"{workdir}/sales_csv")
+    parquet_folder = uri(f"{workdir}/sales_parquet")
+
+    # 2. Write CSV with a header
+    (
+        sales.write
+        .mode("overwrite")
+        .option("header", True)
+        .csv(csv_folder)
+    )
+
+    # 3. Write plain Parquet (no partitioning)
+    (
+        sales.write
+        .mode("overwrite")
+        .parquet(parquet_folder)
+    )
+
+    # 4. Measure actual disk sizes and count files
+    return {
+        "csv_mb": float(folder_size_mb(csv_folder)),
+        "parquet_mb": float(folder_size_mb(parquet_folder)),
+        "csv_files": int(count_files(csv_folder, ".csv")),
+        "parquet_files": int(count_files(parquet_folder, ".parquet")),
+    }
 
 # ============================================================================ PART 3
 def latest_order_per_customer(sales):
