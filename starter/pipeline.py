@@ -9,6 +9,8 @@ from pathlib import Path
 
 from pyspark.sql import functions as F  # noqa: F401  (you will need it)
 from pyspark.sql.window import Window  # noqa: F401
+from pyspark.sql.functions import udf
+from pyspark.sql.types import StringType
 
 from helpers import OUT_DIR, count_files, csv_path, folder_size_mb, fresh_dir, get_spark, plan_text, timed, uri
 
@@ -327,15 +329,36 @@ def read_month(spark, silver_path, year_month):
 def add_price_band_builtin(df):
     """Add column price_band: 'budget' if price < 20, 'mid' if price < 100, else 'premium'.
     Use ONLY built-in Spark functions (no Python function per row)."""
-    # TODO
-    raise NotImplementedError("Part 5a: add_price_band_builtin")
+    # # TODO
+    # raise NotImplementedError("Part 5a: add_price_band_builtin")
+    return df.withColumn(
+        "price_band",
+        F.when(F.col("price") < 20, "budget")
+         .when(F.col("price") < 100, "mid")
+         .otherwise("premium")
+    )
+
+def price_band_python(price):
+    if price is None:
+        return None
+    elif price < 20:
+        return "budget"
+    elif price < 100:
+        return "mid"
+    else:
+        return "premium"
+
+price_band_udf = udf(price_band_python, StringType())
 
 
 def add_price_band_udf(df):
     """Same result as above, but written as a Python UDF. (Yes, on purpose: you will measure the cost.)"""
-    # TODO
-    raise NotImplementedError("Part 5b: add_price_band_udf")
-
+    # # TODO
+    # raise NotImplementedError("Part 5b: add_price_band_udf")
+    return df.withColumn(
+        "price_band",
+        price_band_udf(F.col("price"))
+    )
 
 # ============================================================================ PART 6
 def write_gold(tables, gold_path):
