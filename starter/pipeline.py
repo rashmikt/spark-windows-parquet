@@ -315,9 +315,13 @@ def read_month(spark, silver_path, year_month):
     Return a DataFrame. The physical plan must show that Spark skips the other folders
     (look for PartitionFilters in plan_text(df)). Do not call an action here.
     """
-    # TODO
-    raise NotImplementedError("Part 4: read_month")
-
+    # # TODO
+    # raise NotImplementedError("Part 4: read_month")
+    return (
+        spark.read
+        .parquet(uri(silver_path))
+        .filter(F.col("year_month") == year_month)
+    )
 
 # ============================================================================ PART 5
 def add_price_band_builtin(df):
